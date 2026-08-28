@@ -1,0 +1,91 @@
+CREATE TABLE IF NOT EXISTS users (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(255) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    role VARCHAR(50) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS intents (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    raw_text TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS constraints (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    intent_id BIGINT NOT NULL,
+    limit_amount DECIMAL(15,2) NOT NULL,
+    allowed_brands VARCHAR(255),
+    allowed_categories VARCHAR(255),
+    expiry_date TIMESTAMP NULL,
+    FOREIGN KEY (intent_id) REFERENCES intents(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS agent_sessions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    session_token VARCHAR(255) NOT NULL UNIQUE,
+    status VARCHAR(50) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS agent_actions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    session_id BIGINT NOT NULL,
+    description VARCHAR(255) NOT NULL,
+    amount DECIMAL(15,2) NOT NULL,
+    category VARCHAR(255),
+    brand VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (session_id) REFERENCES agent_sessions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS decisions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    action_id BIGINT NOT NULL,
+    status VARCHAR(50) NOT NULL,
+    risk_score DOUBLE NOT NULL,
+    critique TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (action_id) REFERENCES agent_actions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS violations (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    decision_id BIGINT NOT NULL,
+    constraint_id BIGINT,
+    description VARCHAR(255) NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decisions(id) ON DELETE CASCADE,
+    FOREIGN KEY (constraint_id) REFERENCES constraints(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS payments (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    action_id BIGINT NOT NULL,
+    amount DECIMAL(15,2) NOT NULL,
+    status VARCHAR(50) NOT NULL,
+    razorpay_order_id VARCHAR(1024),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (action_id) REFERENCES agent_actions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS human_approvals (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    decision_id BIGINT NOT NULL,
+    approved_by BIGINT,
+    status VARCHAR(50) NOT NULL,
+    notes VARCHAR(255),
+    reviewed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (decision_id) REFERENCES decisions(id) ON DELETE CASCADE,
+    FOREIGN KEY (approved_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    event_type VARCHAR(100) NOT NULL,
+    details TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
